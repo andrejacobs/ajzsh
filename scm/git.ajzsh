@@ -14,7 +14,7 @@ function ajzsh_git_prompt
 	# e) down arrow, indicates your branch is behind the remote branch
 	# f) up and down arrow, indicates the branch have diverged from the remote (ahead and behind)
 	#
-	# Uses the machine readable porcelain v2 format (git >= 2.11) instead of
+	# Uses the machine readable porcelain v2 format (git >= 2.15 for --no-optional-locks) instead of
 	# parsing the human readable output, which changes with the locale and
 	# config such as status.short or advice.statusHints.
 

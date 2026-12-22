@@ -1,8 +1,11 @@
 #!/usr/bin/env zsh
 # Installation script for ajzsh
 
-source ./utils/terminal.ajzsh
-source ./utils/banner.ajzsh
+# Directory containing this script, so that it can be run from anywhere
+SOURCE_DIR=${0:A:h}
+
+source "${SOURCE_DIR}/utils/terminal.ajzsh"
+source "${SOURCE_DIR}/utils/banner.ajzsh"
 
 clear
 ajzsh_banner
@@ -19,14 +22,13 @@ if ! ajzsh_confirmWithUser "$fg[yellow]Did you want to continue with the install
 fi
 
 # Determine paths
-pushd ./ &> /dev/null
-SOURCE_DIR=`pwd`
-INSTALL_DIR=~/.ajzsh
-ZSHRC_PATH=~/.zshrc
-popd &> /dev/null
+INSTALL_DIR=${HOME}/.ajzsh
+ZSHRC_PATH=${ZDOTDIR:-${HOME}}/.zshrc
 
-# Check if a copy of ajzsh already exists
-if [[ -d ${INSTALL_DIR} ]]; then
+# Check if a copy of ajzsh already exists (and isn't this copy)
+if [[ ${SOURCE_DIR} == ${INSTALL_DIR:A} ]]; then
+	echo "Running from ${INSTALL_DIR}, no files need to be copied."
+elif [[ -d ${INSTALL_DIR} ]]; then
 	echo "$fg[yellow]It seems a copy of ajzsh already exists at ${INSTALL_DIR}.${reset_color}"
 	if ! ajzsh_confirmWithUser "$fg[red]Did you want to override the existing install"; then
 		>&2 echo "$fg[red]Installation was aborted.${reset_color}"
@@ -35,16 +37,20 @@ if [[ -d ${INSTALL_DIR} ]]; then
 fi
 
 # Copy files to installation directory
-echo "Installing files at ${INSTALL_DIR}"
-mkdir -p "${INSTALL_DIR}"
-cp -pR "${SOURCE_DIR}"/* "${INSTALL_DIR}/"
+if [[ ${SOURCE_DIR} != ${INSTALL_DIR:A} ]]; then
+	echo "Installing files at ${INSTALL_DIR}"
+	mkdir -p "${INSTALL_DIR}"
+	cp -pR "${SOURCE_DIR}"/* "${INSTALL_DIR}/"
+fi
 
 # Check if .zshrc need to be backed up
 if [[ -f "${ZSHRC_PATH}" ]]; then
 	if ajzsh_confirmWithUser "$fg[yellow]Did you want to backup the existing ${ZSHRC_PATH}"; then
-		cp "${ZSHRC_PATH}" "${ZSHRC_PATH}.bak"
+		# Timestamped, so that running the installer again never overwrites an older backup
+		BACKUP_PATH="${ZSHRC_PATH}.$(date +%Y%m%d-%H%M%S).bak"
+		cp "${ZSHRC_PATH}" "${BACKUP_PATH}"
 		if [[ $? -eq 0 ]]; then
-			echo "Made a backup to ${ZSHRC_PATH}.bak"
+			echo "Made a backup to ${BACKUP_PATH}"
 		else
 			>&2 echo "$fg[red]Failed to make a backup, installation was aborted.${reset_color}"
 			exit 1
