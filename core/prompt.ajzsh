@@ -9,34 +9,80 @@
 # %m = hostname
 # %(?..) = conditional %(condition.true.false)
 
-# Exit status code for the last executed command (only if non zero)
-local exitCode="%(?..%{$fg[red]%}%? ↵%{$reset_color%})"
+# The prompt is split over 2 lines: the first line contains information
+# (directory, git status and, aligned to the right, the exit code and time)
+# and the second line is for user input.
+#
+# The first line is built by a precmd hook and stored in a variable that
+# PROMPT refers to, instead of moving the cursor up with RPROMPT (which
+# confused zle while listing completions or redrawing the screen).
+# Referencing a variable (rather than pasting its value into PROMPT) also means
+# a malicious branch name such as '$(cmd)' is never executed by PROMPT_SUBST.
 
-# Is sudo user?
-if [[ ${AJZSH_IS_SUDO} -eq 1 ]]; then
-	local promptSymbol='%{$fg[red]%}#'
+autoload -Uz add-zsh-hook
+
+# Is root user?
+if [[ -n ${AJZSH_IS_ROOT} ]]; then
+	typeset -g _ajzsh_prompt_symbol="%{$fg[red]%}#"
 else
-	local promptSymbol='$'
+	typeset -g _ajzsh_prompt_symbol='$'
 fi
 
 # Only display username@host if in a SSH session
-if [[ ${AJZSH_IS_SSH} -eq 1 ]]; then
-	local userHost='%{$terminfo[bold]$fg[green]%}%n@%m%{$reset_color%} '
+if [[ -n ${AJZSH_IS_SSH} ]]; then
+	typeset -g _ajzsh_prompt_userhost="%{$terminfo[bold]$fg[green]%}%n@%m%{$reset_color%} "
 fi
 
-# Current directory
-local currentDir='%{$terminfo[bold]$fg[blue]%}%~%{$reset_color%}'
+# Print the display width of a prompt string (after expansion) in $REPLY
+function _ajzsh_prompt_width()
+{
+	local s=${(S)1//\%\{*\%\}/}  # Remove %{...%} (zero width escape sequences)
+	s=${s//\%[Bb]/}              # Remove bold on/off
+	s=${(%)s}                    # Expand the remaining escapes (%~, %n, %* etc.)
+	REPLY=${(m)#s}               # Width, taking wide characters into account
+}
 
-# Time
-local dateTime='%b[%*]'
+# Pad between the left and right hand side so the right is aligned to the edge
+function _ajzsh_prompt_layout()
+{
+	local REPLY leftWidth rightWidth
+	_ajzsh_prompt_width "${_ajzsh_prompt_left}"; leftWidth=${REPLY}
+	_ajzsh_prompt_width "${_ajzsh_prompt_right}"; rightWidth=${REPLY}
 
-# SCM info
-local scmInfo='$(ajzsh_git_prompt)'
+	local padding=$(( COLUMNS - leftWidth - rightWidth - 1 ))
+	(( padding < 1 )) && padding=1
 
-# Set the prompt to be split over 2 lines: first line contains information and the second line is for user input
-PROMPT="╭ ${userHost}${currentDir}${scmInfo}
-╰ %B${promptSymbol}%b "
+	typeset -g _ajzsh_prompt_line="${_ajzsh_prompt_left}${(l:${padding}:: :)}${_ajzsh_prompt_right}"
+}
 
-# Set the right hand side of the prompt to display the exit status code if an error occurred
-# and align the rprompt to be on the same line as prompt
-RPS1="%{$(echotc UP 1)%}%B${exitCode}%b ${dateTime}%b%{$(echotc DO 1)%}"
+function _ajzsh_prompt_precmd()
+{
+	local exitCode=$?
+
+	local currentDir="%{$terminfo[bold]$fg[blue]%}%~%{$reset_color%}"
+	typeset -g _ajzsh_prompt_left="╭ ${_ajzsh_prompt_userhost}${currentDir}$(ajzsh_git_prompt)"
+
+	# Exit status code for the last executed command (only if non zero)
+	local exitInfo=''
+	if (( exitCode != 0 )); then
+		exitInfo="%B%{$fg[red]%}${exitCode} ↵%{$reset_color%}%b "
+	fi
+	typeset -g _ajzsh_prompt_right="${exitInfo}%b[%*]"
+
+	_ajzsh_prompt_layout
+}
+add-zsh-hook precmd _ajzsh_prompt_precmd
+
+# Re-align the right hand side when the terminal is resized
+if (( ! $+functions[TRAPWINCH] )); then
+	function TRAPWINCH()
+	{
+		[[ -n ${_ajzsh_prompt_left} ]] || return 0
+		_ajzsh_prompt_layout
+		zle && zle reset-prompt
+	}
+fi
+
+PROMPT='${_ajzsh_prompt_line}
+╰ %B${_ajzsh_prompt_symbol}%b '
+unset RPROMPT RPS1
