@@ -26,6 +26,11 @@ setopt NOMATCH
 # are performed in prompts.
 setopt PROMPT_SUBST
 
+# INTERACTIVE_COMMENTS
+# Allow comments (starting with #) in interactive commands, e.g. when pasting
+# a snippet that contains comments.
+setopt INTERACTIVE_COMMENTS
+
 # History ---------------------------------------------------------------------
 
 # APPEND_HISTORY
@@ -38,9 +43,9 @@ setopt APPEND_HISTORY
 # than waiting until the shell exits.
 setopt INC_APPEND_HISTORY
 
-# HIST_IGNORE_DUPS
-# Do not enter command lines into the history list if they are duplicates.
-setopt HIST_IGNORE_DUPS
+# EXTENDED_HISTORY
+# Save each command's start time and duration to the history file.
+setopt EXTENDED_HISTORY
 
 # HIST_IGNORE_ALL_DUPS
 # Delete old recorded entry if new entry is a duplicate.
