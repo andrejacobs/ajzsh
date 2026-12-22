@@ -3,8 +3,10 @@
 # See options.ajzsh for more options controlling how the history works.
 
 # Save command line history to the following path
-HISTFILE=~/.zsh_history
+HISTFILE="${ZDOTDIR:-${HOME}}/.zsh_history"
 
-# The number of history lines to be kept.
-HISTSIZE=999999999
-SAVEHIST=$HISTSIZE
+# The number of history lines to be kept in memory and in the history file.
+# HISTSIZE is a bit bigger than SAVEHIST so that HIST_EXPIRE_DUPS_FIRST has
+# room to expire duplicates before unique entries.
+SAVEHIST=10000000
+HISTSIZE=12000000

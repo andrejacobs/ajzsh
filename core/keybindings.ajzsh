@@ -6,6 +6,24 @@
 # And then enter the key combo
 # Ctrl+c to exit
 
+# Use emacs bindings for the command line, regardless of which EDITOR is set.
+# NOTE: This must come before any other bindkey calls. When $EDITOR or $VISUAL
+# contains "vi", zsh links the "main" keymap to viins and any bindings made
+# before switching to emacs would be lost.
+bindkey -e
+
+# Bind a widget to one or more key sequences, skipping empty ones
+# (e.g. a terminfo capability the current terminal does not define).
+# Usage: _ajzsh_bind <widget> <sequence>...
+function _ajzsh_bind()
+{
+	local widget=$1 seq
+	shift
+	for seq in "$@"; do
+		[[ -n ${seq} ]] && bindkey "${seq}" ${widget}
+	done
+}
+
 # General ---------------------------------------------------------------------
 
 # Clear the command line (Ctrl+k)
@@ -14,11 +32,11 @@ bindkey "^K" kill-whole-line
 # Search the history (Ctrl+r)
 bindkey "^R" history-incremental-search-backward
 
-# Replace command line by moving backwards through the history (up arrow)
-bindkey "[A" history-search-backward
-
-# Replace command line by moving forwards through the history (down arrow)
-bindkey "[B" history-search-forward
+# Replace command line by moving backwards / forwards through the history
+# (up / down arrow). Terminals send either the normal (^[[A) or the
+# application mode (^[OA) sequence, so bind both plus whatever terminfo reports.
+_ajzsh_bind history-search-backward '^[[A' '^[OA' "${terminfo[kcuu1]}"
+_ajzsh_bind history-search-forward  '^[[B' '^[OB' "${terminfo[kcud1]}"
 
 # Cursor ----------------------------------------------------------------------
 
@@ -37,7 +55,9 @@ bindkey "^A" beginning-of-line
 # Move the cursor to the end of the line (Ctrl+e)
 bindkey "^E" end-of-line
 
+# Home / End / Delete keys (the sequences differ between terminals and platforms)
+_ajzsh_bind beginning-of-line '^[[H' '^[OH' '^[[1~' "${terminfo[khome]}"
+_ajzsh_bind end-of-line       '^[[F' '^[OF' '^[[4~' "${terminfo[kend]}"
+_ajzsh_bind delete-char       '^[[3~' "${terminfo[kdch1]}"
 
-
-# Use emacs bindings for the command line, regardless of which EDITOR is set.
-bindkey -e
+unfunction _ajzsh_bind

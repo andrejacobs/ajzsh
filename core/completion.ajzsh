@@ -1,27 +1,70 @@
 # ajzsh
 # Auto-Completion
 
+# Remove duplicates from the completion function search path (and PATH)
+typeset -U path fpath
+
+# Cache directory used for the compinit dump file and the completion cache
+typeset -g AJZSH_CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/ajzsh"
+[[ -d ${AJZSH_CACHE_DIR} ]] || mkdir -p "${AJZSH_CACHE_DIR}"
+
 # Load user specific completion scripts
-if [ -d ~/.zsh/completion ]; then
-	fpath=(~/.zsh/completions $fpath)
+if [[ -d ~/.zsh/completions ]]; then
+	fpath=(~/.zsh/completions ${fpath})
 fi
 
-autoload -U compinit && compinit
+# Load completion scripts installed by Homebrew packages.
+# Only when the directory is owned by the current user or root, otherwise
+# compinit would complain about insecure directories on every launch
+# (e.g. when Homebrew was installed by a different user on a shared Mac).
+# Note: newer versions of `brew shellenv` add this directory to $fpath themselves.
+if [[ -n ${HOMEBREW_PREFIX} ]]; then
+	_ajzsh_dir="${HOMEBREW_PREFIX}/share/zsh/site-functions"
+	fpath=(${fpath:#${_ajzsh_dir}})
+	# Glob qualifiers: N = no error if missing, / = directory, U = owned by me, u0 = owned by root
+	fpath=(${_ajzsh_dir}(N/U) ${_ajzsh_dir}(N/u0) ${fpath})
+	unset _ajzsh_dir
+fi
+
+# Must be loaded before compinit so that the menuselect keymap is available
 zmodload -i zsh/complist
+
+# Initialise the completion system.
+# The extras and custom scripts are sourced before this is called (see zshrc.ajzsh)
+# so that any directories they add to $fpath are picked up. Calls they make to
+# compdef before then are recorded and replayed once compinit has run.
+function ajzsh_compinit()
+{
+	autoload -U compinit
+	compinit -d "${AJZSH_CACHE_DIR}/zcompdump-${ZSH_VERSION}"
+
+	# Replay compdef calls made before compinit (only if compinit succeeded)
+	local args
+	if (( $+functions[compdef] && ${#_ajzsh_compdef_queue} )); then
+		for args in "${_ajzsh_compdef_queue[@]}"; do
+			eval "compdef ${args}"
+		done
+	fi
+	unset _ajzsh_compdef_queue
+	unfunction ajzsh_compinit
+}
+
+typeset -ga _ajzsh_compdef_queue
+if [[ -n ${AJZSH_DEFER_COMPINIT} ]]; then
+	function compdef() { _ajzsh_compdef_queue+=("${(j: :)${(q)@}}") }
+else
+	# Older ~/.zshrc templates do not call ajzsh_compinit themselves
+	ajzsh_compinit
+fi
 
 # -----------------------------------------------------------------------------
 
-# man zshcontrib
-zstyle ':vcs_info:*' actionformats '%F{5}(%f%s%F{5})%F{3}-%F{5}[%F{2}%b%F{3}|%F{1}%a%F{5}]%f '
-zstyle ':vcs_info:*' formats '%F{5}(%f%s%F{5})%F{3}-%F{5}[%F{2}%b%F{5}]%f '
-zstyle ':vcs_info:*' enable git #svn cvs 
-
 # Enable completion caching, use rehash to clear
 zstyle ':completion::complete:*' use-cache on
-zstyle ':completion::complete:*' cache-path ~/.zsh/cache/$HOST
+zstyle ':completion::complete:*' cache-path "${AJZSH_CACHE_DIR}/zcompcache"
 
-# Fallback to built in ls colors
-zstyle ':completion:*' list-colors ''
+# Use the same colours as ls
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 
 # Make the list prompt friendly
 zstyle ':completion:*' list-prompt '%SAt %p: Hit TAB for more, or the character to insert%s'
@@ -33,9 +76,10 @@ zstyle ':completion:*' select-prompt '%SScrolling active: current selection at %
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#) ([0-9a-z-]#)*=01;34=0=01'
 
 # list of completers to use
-zstyle ':completion:*::::' completer _expand _complete _ignored _approximate
+zstyle ':completion:*' completer _expand _complete _ignored _approximate
 
-zstyle ':completion:*' menu select=1 _complete _ignored _approximate
+# Use menu selection as soon as there is more than one match
+zstyle ':completion:*' menu select=1
 
 # insert all expansions for expand completer
 # zstyle ':completion:*:expand:*' tag-order all-expansions

@@ -3,8 +3,17 @@
 
 # File listing ----------------------------------------------------------------
 
-# While listing files: add colour, show type of file, and print sizes in human readable format
-alias ls='ls -GFh'
+# While listing files: add colour, show type of file, and print sizes in human readable format.
+# GNU ls (Linux) uses --color, while -G means "no group". BSD ls (macOS) uses -G for colour.
+if ls --color=auto -d . &> /dev/null; then
+	alias ls='ls --color=auto -Fh'
+else
+	alias ls='ls -GFh'
+fi
 
 # Same as above, but in long listing format and display all files (including hidden ones)
-alias ll='ls -GFhla'
+alias ll='ls -la'
+
+# Searching -------------------------------------------------------------------
+
+alias grep='grep --color=auto'
