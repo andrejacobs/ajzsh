@@ -1,34 +1,42 @@
 # ajzsh
 # Determine the platform and environment of the shell
+# These flags are shell variables (not exported) because only ajzsh and the
+# user's customisation scripts need them, not every child process.
 
-# Check if this is macOS or Linux
-local UNAME=$(uname)
-
-if [[ ${UNAME} = 'Darwin' ]]; then
-	export AJZSH_IS_MACOS=1
-fi
-
-if [[ ${UNAME} = 'Linux' ]]; then
-	export AJZSH_IS_LINUX=1
-fi
+case ${OSTYPE} in
+	darwin*) typeset -g AJZSH_IS_MACOS=1 ;;
+	linux*)  typeset -g AJZSH_IS_LINUX=1 ;;
+esac
 
 # Check if currently running in a SSH session
-if [[ "$SSH_CONNECTION" != '' ]]; then
-	export AJZSH_IS_SSH=1
+if [[ -n ${SSH_CONNECTION} || -n ${SSH_CLIENT} || -n ${SSH_TTY} ]]; then
+	typeset -g AJZSH_IS_SSH=1
 fi
 
-# Check if user has sudo privileges
-if [[ $(id -u) -eq 0 ]]; then
-	export AJZSH_IS_SUDO=1
+# Check if the shell is running as root
+if (( EUID == 0 )); then
+	typeset -g AJZSH_IS_ROOT=1
+	typeset -g AJZSH_IS_SUDO=1 # Deprecated: kept for backwards compatibility
+fi
+
+# Make sure Homebrew is on the PATH if it is installed in one of the default
+# locations (Apple Silicon, Intel macOS or Linux) but has not been set up yet.
+if [[ -z ${HOMEBREW_PREFIX} ]]; then
+	for _ajzsh_brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+		if [[ -x ${_ajzsh_brew} ]]; then
+			eval "$(${_ajzsh_brew} shellenv)"
+			break
+		fi
+	done
+	unset _ajzsh_brew
 fi
 
 # Check if homebrew is available
-if [[ -x `which brew` ]]; then
-	export AJZSH_HAS_BREW=1
+if (( $+commands[brew] )); then
+	typeset -g AJZSH_HAS_BREW=1
 fi
 
-# Check if aptitude is available
-if [[ -x `which apt-get` ]]; then
-	export AJZSH_HAS_APT=1
+# Check if apt is available
+if (( $+commands[apt-get] )); then
+	typeset -g AJZSH_HAS_APT=1
 fi
-

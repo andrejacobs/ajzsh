@@ -1,18 +1,26 @@
 # ajzsh
 # Set and export variables
 
-# Enable color in grep
-export GREP_OPTIONS='--color=auto'
-export GREP_COLOR='1;97;45' # Bold white on magenta background
-
-# This resolves issues while installing extra software with native non universal binary extensions
-export ARCHFLAGS='-arch x86_64'
+# Colour used by grep for matches: bold white on magenta background.
+# (GREP_COLOR and GREP_OPTIONS are obsolete: GNU grep >= 3.8 warns about them.)
+export GREP_COLORS='mt=1;97;45'
+export GREP_COLOR='1;97;45' # BSD grep on macOS only understands this one
+if [[ -n ${AJZSH_IS_LINUX} ]]; then
+	unset GREP_COLOR
+fi
 
 # Extra options for 'less': case insensitive search, keep control characters (like colour)
 export LESS='--ignore-case --raw-control-chars'
 
-# Text editor
-export EDITOR='vim'
+# Text editor: prefer nvim, then vim, then vi (minimal Linux installs may lack vim)
+if (( $+commands[nvim] )); then
+	export EDITOR='nvim'
+elif (( $+commands[vim] )); then
+	export EDITOR='vim'
+else
+	export EDITOR='vi'
+fi
+export VISUAL=${EDITOR}
 
 # Use less as the pager
 export PAGER='less'
